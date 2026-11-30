@@ -2,14 +2,15 @@ import "./styles/main.css"
 import "./styles/profile.css"
 import { auth, db, provider } from "./firebase.js";
 import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
-import { doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, runTransaction } from "firebase/firestore";
+import { doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, writeBatch } from "firebase/firestore";
+import { sortear } from "./sorteo.js";
 import { createIcons, House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight } from "lucide";
 const icons = { House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight };
 const ic = (name, cls = "ic") => `<i data-lucide="${name}" class="${cls}"></i>`;
 
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const S = { members: {}, wishes: {}, tasks: [], taken: {}, cfg: { round: 1 }, draw: null, tab: "home", who: null, flt: "todas", claims: {}, events: [] };
+const S = { members: {}, wishes: {}, tasks: [], cfg: { round: 1 }, draw: null, tab: "home", who: null, flt: "todas", claims: {}, events: [] };
 let me, admin = false, pend = false, unsubs = [], claimUnsub = null, claimOwner = null;
 
 const n = id => S.members[id]?.name || "Alguien";
@@ -67,7 +68,7 @@ const V = {
       const pn = S.tasks.filter(t => !t.done && (t.a === me.uid || t.a === "all")).length;
       const evs = S.events.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
       const bds = Object.keys(S.members).map(i => [i, days(S.members[i])]).filter(x => x[1] !== null).sort((a, b) => a[1] - b[1]);
-      const exTxt = !m.ex ? "No participas" : myDraw() ? "Ya sacaste" : "Falta sacar";
+      const exTxt = !m.ex ? "No participas" : myDraw() ? "Ya tienes amigo secreto" : "Sorteo pendiente";
       return `<div class="cd hero">${av(me.uid, true)}<div class="sp"><div class="mu">${hola}</div><h1>${esc(first)}</h1></div>
           <button data-act="goTab" data-id="profile">${ic("pencil")} Mi perfil</button></div>
         <div class="tiles">
@@ -183,6 +184,11 @@ const V = {
   },
   ex() {
     const ps = Object.keys(S.members).filter(i => S.members[i].ex), to = myDraw(), c = S.cfg;
+    // ¿Cambiaron los participantes desde el último sorteo?
+    const ids = c.ids || [], cambio = c.done && (ps.length !== ids.length || ps.some(i => !ids.includes(i)));
+    const mio = !mine().ex ? "" : to
+      ? `<div class="cd reveal">Te tocó regalarle a<div class="who">${av(to, true)}<div class="big">${esc(n(to))}</div></div><button data-act="goWish" data-id="${esc(to)}">Ver su wishlist ${ic("gift")}</button></div>`
+      : `<div class="cd"><p>${c.done ? "Te uniste después del sorteo. Pídele al organizador que lo vuelva a hacer." : "El organizador todavía no hace el sorteo. Cuando lo haga, aquí verás a quién le regalas (nadie más lo ve)."}</p></div>`;
     return `
       <h2>${ic("tree-pine")} Intercambio navideño</h2>
       <p class="mu">${c.date ? "Fecha: " + esc(c.date) + " · " : ""}${c.budget ? "Presupuesto: $" + esc(c.budget) : "Sin presupuesto definido"}</p>
@@ -191,10 +197,12 @@ const V = {
         ${ps.map(i => esc(n(i))).join(", ") || "ninguno todavía"}
         ${mine().ex ? "" : '<br><button class="p" data-act="join" style="margin-top:8px">Quiero participar</button>'}
       </div>
-      ${mine().ex ? (to ? `<div class="cd reveal">Te tocó regalarle a<div class="who">${av(to, true)}<div class="big">${esc(n(to))}</div></div><button data-act="goWish" data-id="${esc(to)}">Ver su wishlist ${ic("gift")}</button></div>` : `<div class="cd"><p>Cada quien saca su amigo secreto; nadie más lo ve.</p><button class="p" data-act="pick">${ic("shuffle")} Sacar mi amigo secreto</button></div>`) : ""}
-      <p class="mu">Ya sacaron: ${Object.values(S.taken).filter(t => t.round === c.round).length} de ${ps.length}</p>
+      ${mio}
+      <p class="mu">${c.done ? `Sorteo hecho con ${ids.length} participantes` : "Sorteo pendiente"}</p>
       ${admin ? `<h2>Organizador</h2><div class="cd"><div class="r"><input id="cb" placeholder="Presupuesto" value="${esc(c.budget || "")}"><input id="cd" placeholder="Fecha" value="${esc(c.date || "")}"></div>
-      <div class="r" style="margin-top:8px"><button data-act="saveCfg">Guardar</button><button data-act="reset">Reiniciar sorteo</button></div></div>` : ""}`;
+      <div class="r" style="margin-top:8px"><button data-act="saveCfg">Guardar</button></div>
+      ${cambio ? '<p class="mu">Cambiaron los participantes desde el sorteo. Vuelve a sortear para incluirlos.</p>' : ""}
+      <div class="r" style="margin-top:8px"><button class="p" data-act="sortear">${ic("shuffle")} ${c.done ? "Volver a sortear" : "Hacer sorteo"}</button>${c.done ? '<button data-act="reset">Cancelar sorteo</button>' : ""}</div></div>` : ""}`;
   },
 };
 
@@ -228,31 +236,22 @@ const act = {
   addW: async () => { const t = $("#wt").value.trim(); if (!t) return; await setDoc(doc(db, "wishes", me.uid), { items: [...(S.wishes[me.uid]?.items || []), { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, u: $("#wu").value.trim() }] }); },
   delW: async k => { const it = [...(S.wishes[me.uid]?.items || [])]; it.splice(+k, 1); await setDoc(doc(db, "wishes", me.uid), { items: it }); },
   join: () => updateDoc(doc(db, "members", me.uid), { ex: true }),
-  saveCfg: async () => { await setDoc(doc(db, "cfg", "ex"), { round: S.cfg.round || 1, budget: $("#cb").value.trim(), date: $("#cd").value.trim() }); toast("Guardado"); },
-  reset: async () => {
-    if (!confirm("¿Reiniciar el sorteo? Todos tendrán que sacar de nuevo.")) return;
-    await Promise.all(Object.keys(S.taken).map(i => deleteDoc(doc(db, "taken", i))));
-    await setDoc(doc(db, "cfg", "ex"), { ...S.cfg, round: (S.cfg.round || 1) + 1 });
+  saveCfg: async () => { await setDoc(doc(db, "cfg", "ex"), { budget: $("#cb").value.trim(), date: $("#cd").value.trim() }, { merge: true }); toast("Guardado"); },
+  // El organizador hace todo el sorteo de un jalón; cada quien solo puede leer el suyo
+  sortear: async () => {
+    const ps = Object.keys(S.members).filter(i => S.members[i].ex);
+    if (ps.length < 3) return toast("Se necesitan al menos 3 participantes");
+    const res = sortear(ps, i => S.members[i]?.partner || undefined);
+    if (!res) return toast("No se pudo sortear: revisa las parejas de los participantes");
+    if (!confirm(S.cfg.done ? "¿Volver a sortear? Todos tendrán un amigo secreto nuevo." : `¿Hacer el sorteo con ${ps.length} participantes?`)) return;
+    const round = (S.cfg.round || 1) + 1, b = writeBatch(db);   // todo o nada
+    ps.forEach(g => b.set(doc(db, "users", g, "private", "draw"), { round, to: res[g] }));
+    b.set(doc(db, "cfg", "ex"), { round, done: true, ids: ps, at: Date.now() }, { merge: true });
+    await b.commit().then(() => toast("¡Sorteo listo!"), fail);
   },
-  pick: async () => {
-    const m = mine();
-    const round = S.cfg.round, lost = new Set();   // lost: ya apartados por otro mientras sacábamos
-    for (let i = 0; i < 6; i++) {
-      const pool = Object.keys(S.members).filter(k => S.members[k].ex && k !== me.uid && k !== m.partner && S.members[k].partner !== me.uid && !(S.taken[k]?.round === round) && !lost.has(k));
-      if (!pool.length) return toast("No quedan opciones. Pide al organizador reiniciar.");
-      const r = pool[Math.floor(Math.random() * pool.length)];
-      // Transacción: lee y aparta de forma atómica; si dos sacan a la vez, solo uno gana
-      const ok = await runTransaction(db, async tx => {
-        const t = await tx.get(doc(db, "taken", r));
-        if (t.exists() && t.data().round === round) return false;
-        tx.set(doc(db, "taken", r), { round });
-        tx.set(doc(db, "users", me.uid, "private", "draw"), { round, to: r });
-        return true;
-      }).catch(() => false);
-      if (ok) return;
-      lost.add(r);
-    }
-    toast("Intenta de nuevo");
+  reset: async () => {
+    if (!confirm("¿Cancelar el sorteo? Nadie verá su amigo secreto hasta que se vuelva a sortear.")) return;
+    await setDoc(doc(db, "cfg", "ex"), { round: (S.cfg.round || 1) + 1, done: false, ids: [] }, { merge: true });
   },
   claim: id => setDoc(doc(db, "claims", S.who, "items", id), { by: me.uid }),
   unclaim: id => deleteDoc(doc(db, "claims", S.who, "items", id)),
@@ -301,7 +300,6 @@ async function boot(user) {
   sub(collection(db, "members"), s => { S.members = {}; s.docs.forEach(d => (S.members[d.id] = d.data())); });
   sub(collection(db, "wishes"), s => { S.wishes = {}; s.docs.forEach(d => (S.wishes[d.id] = d.data())); });
   sub(collection(db, "tasks"), s => { S.tasks = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0)); });
-  sub(collection(db, "taken"), s => { S.taken = {}; s.docs.forEach(d => (S.taken[d.id] = d.data())); });
   sub(collection(db, "events"), s => { S.events = s.docs.map(d => ({ id: d.id, ...d.data() })); });
   sub(doc(db, "cfg", "ex"), s => { S.cfg = { round: 1, ...(s.data() || {}) }; });
   sub(doc(db, "users", user.uid, "private", "draw"), s => { S.draw = s.data() || null; });
