@@ -4,8 +4,8 @@ import { auth, db, provider } from "./firebase.js";
 import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 import { doc, collection, getDoc, setDoc, updateDoc, addDoc, deleteDoc, onSnapshot, arrayUnion, arrayRemove, writeBatch } from "firebase/firestore";
 import { sortear } from "./sorteo.js";
-import { createIcons, House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight } from "lucide";
-const icons = { House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight };
+import { createIcons, House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight, Users, Shirt, Footprints, Heart, Eye } from "lucide";
+const icons = { House, ListChecks, Gift, CalendarDays, TreePine, Cake, Trash2, Check, Shuffle, Utensils, PartyPopper, Stethoscope, Pin, LogOut, Pencil, Camera, ArrowLeft, ChevronRight, Users, Shirt, Footprints, Heart, Eye };
 const ic = (name, cls = "ic") => `<i data-lucide="${name}" class="${cls}"></i>`;
 
 const $ = s => document.querySelector(s);
@@ -18,10 +18,25 @@ const mine = () => S.members[me.uid] || {};
 const av = (id, big) => {
   const p = S.members[id]?.photo, cls = "av" + (big ? " lg" : "");
   if (p && p.startsWith("data:image/")) return `<img class="${cls}" src="${p}" alt="">`;
-  let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `<span class="${cls}" style="--h:${h}">${esc((n(id)[0] || "?").toUpperCase())}</span>`;
+  return `<span class="${cls}" style="--h:${hue(id)}">${esc((n(id)[0] || "?").toUpperCase())}</span>`;
 };
-const resizePhoto = file => new Promise((res, rej) => {
+const hue = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+// Banners predefinidos: solo se guarda la clave, así no pesan nada en Firestore
+const BANNERS = {
+  pino: ["Pino", "linear-gradient(135deg,#0f5132,#28d6e2)"],
+  noche: ["Noche", "linear-gradient(135deg,#1e2a78,#6a3093)"],
+  nieve: ["Nieve", "radial-gradient(#ffffff70 2px,transparent 2.5px) 0 0/22px 22px,linear-gradient(160deg,#23394b,#4a678a)"],
+  navidad: ["Navidad", "linear-gradient(135deg,#7a0010,#e63946)"],
+  baston: ["Bastón", "repeating-linear-gradient(45deg,#c1121f 0 14px,#f8f1f1 14px 28px)"],
+  dorado: ["Dorado", "linear-gradient(135deg,#6b4f00,#f5b83d)"],
+  atardecer: ["Atardecer", "linear-gradient(135deg,#f5b83d,#ff7b9c)"],
+  menta: ["Menta", "linear-gradient(135deg,#0b6e62,#a8e6cf)"],
+  uva: ["Uva", "linear-gradient(135deg,#3a1c71,#d76d77)"],
+};
+const bannerBg = id => BANNERS[S.members[id]?.banner]?.[1] || `linear-gradient(135deg,hsl(${hue(id)} 45% 28%),hsl(${(hue(id) + 40) % 360} 55% 45%))`;
+const partnerOf = id => S.members[id]?.partner || Object.keys(S.members).find(k => S.members[k].partner === id) || null;
+const enDias = id => { const d = days(S.members[id]); return d === null ? "" : d === 0 ? "¡Hoy!" : `en ${d} ${d === 1 ? "día" : "días"}`; };
+const resizePhoto =file => new Promise((res, rej) => {
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
     const c = document.createElement("canvas"); c.width = c.height = 128;
@@ -78,14 +93,15 @@ const V = {
           <button class="tile" data-act="goTab" data-id="ex"><b>Intercambio</b><span class="lbl">${exTxt}</span></button>
         </div>
         <h2>Cumpleaños cercanos</h2>
-        ${bds.slice(0, 3).map(([i, d]) => `<div class="cd r bd">${av(i)}<span class="sp"><b>${esc(n(i))}</b><br><span class="mu">${fmtBd(S.members[i].bd)}</span></span><span class="when">${d === 0 ? "¡Hoy!" : "en " + d + " días"}</span><button data-act="goWish" data-id="${esc(i)}" aria-label="Ver wishlist">${ic("gift")}</button></div>`).join("") || '<p class="mu">Nadie ha puesto su cumpleaños. Hazlo desde tu perfil.</p>'}
+        ${bds.slice(0, 3).map(([i, d]) => `<div class="cd r bd">${av(i)}<span class="sp"><b>${esc(n(i))}</b><br><span class="mu">${fmtBd(S.members[i].bd)}</span></span><span class="when">${d === 0 ? "¡Hoy!" : "en " + d + " días"}</span><button data-act="goWish" data-id="${esc(i)}" aria-label="Ver perfil">${ic("chevron-right")}</button></div>`).join("") || '<p class="mu">Nadie ha puesto su cumpleaños. Hazlo desde tu perfil.</p>'}
         <h2>Próximos eventos</h2>
         ${evs.slice(0, 3).map(e => `<div class="cd r"><span class="sp"><b>${ic(TIPOS[e.k] || "pin")} ${esc(e.t)}</b><br><span class="mu">${fmtBd(e.date)}${e.time ? " · " + esc(e.time) : ""}</span></span></div>`).join("") || '<p class="mu">No hay eventos próximos.</p>'}`;
     },
     profile() {
       const m = mine();
-      return `<div class="r"><button data-act="goTab" data-id="home">${ic("arrow-left")} Inicio</button></div>
-        <div class="center" style="margin:18px 0">${av(me.uid, true)}
+      return `<div class="r"><button data-act="goTab" data-id="home">${ic("arrow-left")} Inicio</button><button data-act="goWish" data-id="${esc(me.uid)}">${ic("eye")} Ver mi perfil</button></div>
+        <div class="bn edit" style="background:${bannerBg(me.uid)}"></div>
+        <div class="center" style="margin:-46px 0 18px">${av(me.uid, true)}
           <div class="r"><label class="filebtn">${ic("camera")} Cambiar foto<input type="file" id="ph" accept="image/*" hidden></label>
           ${m.photo ? `<button data-act="noPhoto">Quitar foto</button>` : ""}</div></div>
         <div class="cd">
@@ -93,6 +109,19 @@ const V = {
           <label class="field"><span>Cumpleaños</span><input type="date" data-f="bd" value="${esc(m.bd || "")}"></label>
           <label class="field"><span>Pareja (no te toca en el intercambio)</span><select data-f="partner"><option value="">Ninguna</option>${opts(m.partner, me.uid)}</select></label>
           <label class="r"><input type="checkbox" data-f="ex" ${m.ex ? "checked" : ""}> Participo en el intercambio navideño</label>
+        </div>
+        <h2>Sobre mí</h2>
+        <div class="cd">
+          <label class="field"><span>Descripción</span><textarea data-f="bio" maxlength="200" rows="3" placeholder="Algo sobre ti">${esc(m.bio || "")}</textarea></label>
+          <div class="r">
+            <label class="field sp"><span>Talla de ropa</span><input data-f="tRopa" value="${esc(m.tRopa || "")}" maxlength="20" placeholder="Ej. M"></label>
+            <label class="field sp"><span>Talla de zapato</span><input data-f="tZapato" value="${esc(m.tZapato || "")}" maxlength="10" placeholder="Ej. 26"></label>
+          </div>
+          <label class="field"><span>Me gusta…</span><textarea data-f="gustos" maxlength="200" rows="2" placeholder="Colores, hobbies, cosas favoritas">${esc(m.gustos || "")}</textarea></label>
+          <div class="field"><span>Banner</span><div class="swatches">
+            ${Object.entries(BANNERS).map(([k, [l, bg]]) => `<button class="sw ${m.banner === k ? "on" : ""}" data-act="banner" data-id="${k}" style="background:${bg}" aria-label="${l}" title="${l}"></button>`).join("")}
+            <button class="sw auto ${!BANNERS[m.banner] ? "on" : ""}" data-act="banner" data-id="" title="Automático" aria-label="Automático">Auto</button>
+          </div></div>
         </div>
         ${admin ? `<h2>Administrar familia</h2><div class="cd r"><input id="ne" placeholder="correo@gmail.com"><button data-act="allow">Permitir</button></div>` : ""}
         <div class="r" style="margin-top:18px"><button data-act="logout">${ic("log-out")} Cerrar sesión</button></div>`;
@@ -120,14 +149,35 @@ const V = {
       `;
   },
   wish() {
-    const w = S.who || me.uid, it = S.wishes[w]?.items || [], own = w === me.uid;
+    const w = S.who;
+    if (!w || !S.members[w]) {
+      // Cuadrícula de la familia: tú primero, luego por nombre
+      const ids = Object.keys(S.members).sort((a, b) => (b === me.uid) - (a === me.uid) || n(a).localeCompare(n(b)));
+      return `
+      <h2>Familia</h2>
+      <div class="fam">
+        ${ids.map(i => {
+          const k = (S.wishes[i]?.items || []).length;
+          return `<button class="fcard" data-act="goWish" data-id="${esc(i)}"><span class="bn" style="background:${bannerBg(i)}"></span>${av(i, true)}
+            <b>${i === me.uid ? "Yo" : esc(n(i))}</b><span class="mu">${k ? `${k} ${k === 1 ? "deseo" : "deseos"}` : "Sin deseos aún"}</span></button>`;
+        }).join("")}
+      </div>`;
+    }
+    const m = S.members[w], it = S.wishes[w]?.items || [], own = w === me.uid, pa = partnerOf(w);
+    const gustos = [["shirt", "Talla de ropa", m.tRopa], ["footprints", "Talla de zapato", m.tZapato], ["heart", "Le gusta", m.gustos]].filter(x => x[2]);
     return `
-      <h2>Wishlists</h2>
-      <div class="r">
-        ${Object.keys(S.members).map(i => `<button class="chip ${i === w ? "on" : ""}" data-act="goWish" data-id="${esc(i)}">${i === me.uid ? "Yo" : esc(n(i))}${av(i)}</button>`).join("")}
+      <div class="r"><button data-act="family">${ic("arrow-left")} Familia</button>${own ? `<button data-act="goTab" data-id="profile">${ic("pencil")} Editar mi perfil</button>` : ""}</div>
+      <div class="pf">
+        <div class="bn" style="background:${bannerBg(w)}"></div>
+        ${av(w, true)}
+        <h1>${esc(n(w))}</h1>
+        ${m.bd ? `<p class="mu">${ic("cake")} ${fmtBd(m.bd)} · ${enDias(w)}</p>` : ""}
+        ${pa ? `<p class="mu">${ic("heart")} Pareja: <button class="lk" data-act="goWish" data-id="${esc(pa)}">${esc(n(pa))}</button></p>` : ""}
+        ${m.bio ? `<p class="bio">${esc(m.bio)}</p>` : ""}
       </div>
-      ${S.members[w]?.bd ? `<p class="mu">${ic("cake")} ${fmtBd(S.members[w].bd)}</p>` : ""}
-      ${own ? `<div class="cd"><div class="r"><input id="wt" placeholder="Me gustaría…"><input id="wu" placeholder="Link (opcional)"><button class="p" data-act="addW">Agregar</button></div></div>` : ""}
+      ${gustos.length ? `<div class="cd">${gustos.map(([i, l, v]) => `<div class="kv">${ic(i)}<span class="mu">${l}</span><span>${esc(v)}</span></div>`).join("")}</div>` : ""}
+      <h2>${own ? "Mi lista de deseos" : "Lista de deseos"}</h2>
+      ${own ?`<div class="cd"><div class="r"><input id="wt" placeholder="Me gustaría…"><input id="wu" placeholder="Link (opcional)"><button class="p" data-act="addW">Agregar</button></div></div>` : ""}
       ${it.map((x, k) => {
         const c = x.id ? S.claims[x.id] : null;
         const btn = own || !x.id ? "" : c
@@ -187,7 +237,7 @@ const V = {
     // ¿Cambiaron los participantes desde el último sorteo?
     const ids = c.ids || [], cambio = c.done && (ps.length !== ids.length || ps.some(i => !ids.includes(i)));
     const mio = !mine().ex ? "" : to
-      ? `<div class="cd reveal">Te tocó regalarle a<div class="who">${av(to, true)}<div class="big">${esc(n(to))}</div></div><button data-act="goWish" data-id="${esc(to)}">Ver su wishlist ${ic("gift")}</button></div>`
+      ? `<div class="cd reveal">Te tocó regalarle a<div class="who">${av(to, true)}<div class="big">${esc(n(to))}</div></div><button data-act="goWish" data-id="${esc(to)}">Ver su perfil ${ic("chevron-right")}</button></div>`
       : `<div class="cd"><p>${c.done ? "Te uniste después del sorteo. Pídele al organizador que lo vuelva a hacer." : "El organizador todavía no hace el sorteo. Cuando lo haga, aquí verás a quién le regalas (nadie más lo ve)."}</p></div>`;
     return `
       <h2>${ic("tree-pine")} Intercambio navideño</h2>
@@ -207,7 +257,7 @@ const V = {
 };
 
 function watchClaims() {
-  const w = S.tab === "wish" ? (S.who || me.uid) : null;
+  const w = S.tab === "wish" ? S.who : null;
   const target = w && w !== me.uid ? w : null;   // en tu propia lista no se suscribe
   if (target === claimOwner) return;
   if (claimUnsub) claimUnsub();
@@ -219,7 +269,7 @@ function watchClaims() {
 function draw() {
   watchClaims();
   const a = document.activeElement;
-  if (a && /INPUT|SELECT/.test(a.tagName) && a.type !== "checkbox") { pend = true; return; }
+  if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.type !== "checkbox") { pend = true; return; }
   $("#hi").textContent = "Hola, " + (mine().name || me.displayName || "familia");
   $("#view").innerHTML = V[S.tab]();
   createIcons({ icons });
@@ -228,7 +278,7 @@ function draw() {
 
 const act = {
   flt: f => { S.flt = f; draw(); },
-  goWish: i => { S.who = i; S.tab = "wish"; draw(); },
+  goWish: i => { S.who = i; S.tab = "wish"; draw(); window.scrollTo(0, 0); },
   logout: () => signOut(auth),
   allow: async () => { const e = $("#ne").value.trim().toLowerCase(); if (e) { await setDoc(doc(db, "allowed", e), { admin: false }); $("#ne").value = ""; toast("Permitido"); } },
   addTask: async () => { const t = $("#tt").value.trim(); if (!t) return; await addDoc(collection(db, "tasks"), { t, c: $("#tc").value, a: $("#ta").value, done: false, by: me.uid, at: Date.now() }); $("#tt").value = ""; },
@@ -266,11 +316,13 @@ const act = {
   ek: k => { S.ek = k; document.querySelectorAll("#ek .chip").forEach(b => b.classList.toggle("on", b.dataset.id === k)); },
   goTab: t => { S.tab = t; draw(); window.scrollTo(0, 0); },
   noPhoto: () => updateDoc(doc(db, "members", me.uid), { photo: "" }),
+  banner: k => updateDoc(doc(db, "members", me.uid), { banner: k || "" }),
+  family: () => { S.who = null; draw(); window.scrollTo(0, 0); },
 };
 
 document.addEventListener("click", e => {
   const t = e.target.closest("nav button");
-  if (t) { S.tab = t.dataset.tab; draw(); return; }
+  if (t) { S.tab = t.dataset.tab; if (S.tab === "wish") S.who = null; draw(); return; }
   const b = e.target.closest("[data-act]");
   if (b) Promise.resolve(act[b.dataset.act](b.dataset.id)).catch(fail);
 });

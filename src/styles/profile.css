@@ -94,3 +94,163 @@ img.av {
     padding: 9px 12px;
     background: var(--surface)
 }
+/* --- Familia y perfiles --- */
+.fam {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px
+}
+
+.fcard {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0 10px 14px;
+    border-radius: 16px;
+    background: var(--surface);
+    min-width: 0;
+    text-align: center
+}
+
+.fcard .bn {
+    align-self: stretch;
+    height: 54px;
+    margin: 0 -10px
+}
+
+.fcard .av.lg {
+    width: 64px;
+    height: 64px;
+    font-size: 1.6rem;
+    margin-top: -32px;
+    box-shadow: 0 0 0 3px var(--surface)
+}
+
+.fcard b {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 4px
+}
+
+.fcard .mu {
+    font-weight: 400;
+    font-size: .82rem
+}
+
+.pf {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 12px 0;
+    padding: 0 18px 18px;
+    text-align: center
+}
+
+.pf .bn {
+    height: 120px;
+    margin: 0 -18px
+}
+
+.pf .av.lg {
+    margin-top: -46px;
+    width: 92px;
+    height: 92px;
+    box-shadow: 0 0 0 4px var(--surface)
+}
+
+.pf h1 {
+    margin: 8px 0 4px
+}
+
+.pf .bio {
+    margin: 10px auto 0;
+    max-width: 44ch;
+    white-space: pre-line
+}
+
+.bn.edit {
+    height: 110px;
+    border-radius: 18px;
+    margin-top: 14px
+}
+
+.center .av.lg {
+    box-shadow: 0 0 0 4px var(--bg)
+}
+
+.kv {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 10px;
+    align-items: baseline;
+    padding: 6px 0
+}
+
+.kv + .kv {
+    border-top: 1px solid var(--line)
+}
+
+.kv > span:last-child {
+    text-align: right;
+    overflow-wrap: anywhere;
+    white-space: pre-line
+}
+
+button.lk {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--pine);
+    font-weight: 600
+}
+
+textarea {
+    font: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 12px;
+    resize: vertical;
+    width: 100%
+}
+
+.field input {
+    min-width: 0
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.sw {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    padding: 0;
+    border: 2px solid transparent
+}
+
+.sw.on {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 2px var(--pine)
+}
+
+.sw.auto {
+    background: var(--bg);
+    border: 1px dashed var(--line);
+    font-size: .72rem;
+    color: var(--mute)
+}
+
+.sw.auto.on {
+    border: 2px solid var(--ink)
+}
