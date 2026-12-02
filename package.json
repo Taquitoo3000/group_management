@@ -3,9 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode fam",
+    "dev:compa": "vite --mode compa",
     "build": "vite build",
-    "preview": "vite preview"
+    "build:fam": "vite build --mode fam",
+    "build:compa": "vite build --mode compa",
+    "deploy:fam": "vite build --mode fam && firebase deploy --only hosting -P fam",
+    "deploy:compa": "vite build --mode compa && firebase deploy --only hosting -P compa",
+    "preview": "vite preview --mode fam"
   },
   "dependencies": {
     "firebase": "^10.14.1",

@@ -1,5 +1,23 @@
 {
   "projects": {
-    "default": "seci-fam"
+    "default": "seci-fam",
+    "fam": "seci-fam",
+    "compa": "groupmanagement-551c2"
+  },
+  "targets": {
+    "seci-fam": {
+      "hosting": {
+        "app": [
+          "seci-fam"
+        ]
+      }
+    },
+    "groupmanagement-551c2": {
+      "hosting": {
+        "app": [
+          "familia-navidenia"
+        ]
+      }
+    }
   }
 }
